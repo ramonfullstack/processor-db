@@ -9,6 +9,16 @@ export enum ConnectionPermission {
   KILL_SESSION = 'can-kill-session',
 }
 
+export enum ConnectionTransport {
+  DIRECT = 'direct',
+  SSH_TUNNEL = 'ssh-tunnel',
+}
+
+export enum CredentialSource {
+  INLINE = 'inline',
+  SECRET_REF = 'secret-ref',
+}
+
 export enum ProcessState {
   RUNNING = 'running',
   WAITING = 'waiting',
@@ -32,9 +42,72 @@ export interface DatabaseConnection {
   name: string;
   engine: DatabaseEngine;
   host: string;
+  port: number;
   database: string;
+  username: string;
+  transport: ConnectionTransport;
+  auth: DatabaseAuthConfig;
   permissions: ConnectionPermission[];
   createdAt: string;
+}
+
+export interface SecretRef {
+  provider: 'env' | 'vault' | 'aws-secrets-manager' | 'azure-key-vault';
+  key: string;
+}
+
+export interface InlineSecretMetadata {
+  source: CredentialSource.INLINE;
+  encrypted: true;
+  fingerprint?: string;
+}
+
+export interface SecretRefMetadata {
+  source: CredentialSource.SECRET_REF;
+  secretRef: SecretRef;
+}
+
+export type SecretMetadata = InlineSecretMetadata | SecretRefMetadata;
+
+export interface PasswordAuthConfig {
+  type: 'password';
+  password: SecretMetadata;
+}
+
+export interface SshTunnelConfig {
+  enabled: true;
+  bastionHost: string;
+  bastionPort: number;
+  bastionUser: string;
+  privateKey: SecretMetadata;
+  passphrase?: SecretMetadata;
+  localBindPort?: number;
+}
+
+export interface DirectTransportConfig {
+  mode: ConnectionTransport.DIRECT;
+}
+
+export interface SshTransportConfig {
+  mode: ConnectionTransport.SSH_TUNNEL;
+  ssh: SshTunnelConfig;
+}
+
+export type DatabaseTransportConfig =
+  | DirectTransportConfig
+  | SshTransportConfig;
+
+export interface DatabaseAuthConfig {
+  method: 'username-password';
+  credentials: PasswordAuthConfig;
+  ssl?: {
+    enabled: boolean;
+    rejectUnauthorized?: boolean;
+    caCert?: SecretMetadata;
+    clientCert?: SecretMetadata;
+    clientKey?: SecretMetadata;
+  };
+  transportConfig: DatabaseTransportConfig;
 }
 
 export interface DbProcess {
@@ -80,6 +153,18 @@ export interface AuditEntry {
   reason: string;
   querySnippet?: string;
   occurredAt: string;
+}
+
+export interface CreateConnectionInput {
+  name: string;
+  engine: DatabaseEngine;
+  host: string;
+  port: number;
+  database: string;
+  username: string;
+  transport: ConnectionTransport;
+  auth: DatabaseAuthConfig;
+  permissions: ConnectionPermission[];
 }
 
 export interface ProcessSummaryMetrics {

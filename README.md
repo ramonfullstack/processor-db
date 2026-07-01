@@ -40,3 +40,17 @@ packages/
 - Permissoes separadas entre leitura, kill query e kill session
 - Confirmacao obrigatoria para acoes destrutivas
 - Auditoria com usuario, alvo, timestamp, motivo e snapshot da query
+
+## Preparado para SSH e ambientes restritos
+
+- Modelo de conexao com `transport: direct` ou `transport: ssh-tunnel`
+- Suporte a chave privada SSH, passphrase e CA/client certificates via referencia de segredo
+- Segredos modelados como metadata criptografada ou `secretRef`, sem trafegar valor bruto no contrato principal
+- Estrutura pronta para integrar Vault, variaveis de ambiente ou cloud secret managers
+
+## O que falta implementar
+
+- Resolver `secretRef` em runtime
+- Abrir e reciclar tunnels SSH por conexao
+- Teste real de conectividade com timeout, healthcheck e rotacao de chave
+- Politicas de expiracao, masking e auditoria de uso de segredo
