@@ -12,6 +12,9 @@
     "paths": {
       "@dbpm/shared/*": [
         "packages/shared/src/*"
+      ],
+      "@dbpm/shared": [
+        "packages/shared/src"
       ]
     }
   }

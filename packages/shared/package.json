@@ -2,6 +2,10 @@
   "name": "@dbpm/shared",
   "version": "0.1.0",
   "private": true,
-  "main": "src/domain.ts",
+  "main": "src/domain.js",
+  "exports": {
+    ".": "./src/domain.js",
+    "./domain": "./src/domain.js"
+  },
   "types": "src/domain.ts"
 }

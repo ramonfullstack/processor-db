@@ -9,7 +9,13 @@
   "scripts": {
     "dev:web": "npm --workspace @dbpm/web run dev",
     "dev:api": "npm --workspace @dbpm/api run start:dev",
+    "dev:prepare": "node scripts/ensure-dev-ports.js",
+    "dev": "npm run dev:prepare && concurrently -n api,web -c blue,green \"npm run dev:api\" \"npm run dev:web\"",
+    "start": "npm run dev",
     "build": "npm run build --workspaces",
     "lint": "npm run lint --workspaces"
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.0"
   }
 }
