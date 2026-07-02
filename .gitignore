@@ -6,3 +6,6 @@ coverage/
 .env
 .env.*
 .DS_Store
+
+# Persistencia local da API (SQLite + chave de criptografia)
+apps/api/data/

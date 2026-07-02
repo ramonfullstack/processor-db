@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   AuditAction,
   AuditEntry,
@@ -13,6 +13,8 @@ import { AdapterRegistry } from './services/adapter.registry';
 
 @Injectable()
 export class ProcessesService {
+  private readonly logger = new Logger(ProcessesService.name);
+
   constructor(
     private readonly connectionsService: ConnectionsService,
     private readonly adapterRegistry: AdapterRegistry,
@@ -32,7 +34,21 @@ export class ProcessesService {
     const results = await Promise.all(
       selectedConnections.map(async (connection) => {
         const adapter = this.adapterRegistry.get(connection.engine);
-        return adapter.listProcesses(connection);
+        try {
+          return await adapter.listProcesses(connection);
+        } catch (error) {
+          // Uma conexao inacessivel nao deve derrubar a visao consolidada.
+          this.logger.warn(
+            `Falha ao listar processos de ${connection.id}: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          );
+          // Quando o cliente pediu uma conexao especifica, propaga o erro.
+          if (connectionId) {
+            throw error;
+          }
+          return [] as DbProcess[];
+        }
       }),
     );
 

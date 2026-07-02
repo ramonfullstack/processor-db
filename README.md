@@ -69,11 +69,32 @@ packages/
   shared/
 ```
 
+## Adapters reais
+
+Os adapters de MySQL e PostgreSQL usam drivers reais (`mysql2` e `pg`):
+
+- listagem le `information_schema.PROCESSLIST` (MySQL) e `pg_stat_activity` (PostgreSQL)
+- kill query executa `KILL QUERY <id>` / `pg_cancel_backend(pid)`
+- kill session executa `KILL <id>` / `pg_terminate_backend(pid)`
+- a propria sessao do gerenciador e excluida da listagem
+
+As senhas e certificados sao resolvidos em runtime pelo `SecretResolverService`.
+Para as conexoes de exemplo, defina as variaveis de ambiente antes de subir a API:
+
+```bash
+export DBPM_MYSQL_PROD_PASSWORD=...
+export DBPM_PG_STAGING_PASSWORD=...
+export DBPM_PG_STAGING_CA_CERT=...   # conteudo PEM do CA (opcional)
+```
+
+Conexoes com `transport: ssh-tunnel` ainda retornam erro explicito ate o tunel
+ser implementado.
+
 ## Roadmap inicial
 
 1. Persistir conexoes, usuarios e auditoria em PostgreSQL interno
-2. Implementar adapters reais de MySQL e PostgreSQL
-3. Publicar stream SSE para atualizacao de processos
+2. Publicar stream SSE para atualizacao de processos
+3. Abrir e reciclar tunnels SSH por conexao
 4. Adicionar locks, explain e metricas avancadas
 
 ## Modelo de seguranca

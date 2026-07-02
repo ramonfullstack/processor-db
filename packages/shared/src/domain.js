@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AuditAction = exports.ProcessRisk = exports.ProcessState = exports.CredentialSource = exports.ConnectionTransport = exports.ConnectionPermission = exports.DatabaseEngine = void 0;
 exports.assessProcessRisk = assessProcessRisk;
+exports.parseConnectionString = parseConnectionString;
 exports.summarizeProcessMetrics = summarizeProcessMetrics;
 var DatabaseEngine;
 (function (DatabaseEngine) {
@@ -59,6 +60,53 @@ function assessProcessRisk(process) {
         return ProcessRisk.MEDIUM;
     }
     return ProcessRisk.LOW;
+}
+function parseConnectionString(raw) {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+        throw new Error('Connection string vazia.');
+    }
+    let url;
+    try {
+        url = new URL(trimmed);
+    }
+    catch {
+        throw new Error('Connection string invalida.');
+    }
+    const scheme = url.protocol.replace(/:$/, '').toLowerCase();
+    let engine;
+    let defaultPort;
+    if (scheme === 'mysql') {
+        engine = DatabaseEngine.MYSQL;
+        defaultPort = 3306;
+    }
+    else if (scheme === 'postgres' || scheme === 'postgresql') {
+        engine = DatabaseEngine.POSTGRES;
+        defaultPort = 5432;
+    }
+    else {
+        throw new Error(`Scheme "${scheme}" nao suportado. Use mysql:// ou postgres://.`);
+    }
+    const database = decodeURIComponent(url.pathname.replace(/^\//, ''));
+    const sslMode = (url.searchParams.get('sslmode') ?? '').toLowerCase();
+    const sslFlag = (url.searchParams.get('ssl') ?? '').toLowerCase();
+    const sslEnabled = (sslMode !== '' && sslMode !== 'disable') ||
+        sslFlag === 'true' ||
+        sslFlag === '1' ||
+        sslFlag === 'require';
+    const result = {
+        engine,
+        host: url.hostname || 'localhost',
+        port: url.port ? Number(url.port) : defaultPort,
+        database: database || undefined,
+        username: url.username ? decodeURIComponent(url.username) : undefined,
+        password: url.password ? decodeURIComponent(url.password) : undefined,
+        transport: ConnectionTransport.DIRECT,
+    };
+    if (sslEnabled) {
+        result.ssl = { enabled: true };
+    }
+    return result;
 }
 function summarizeProcessMetrics(processes) {
     return {
