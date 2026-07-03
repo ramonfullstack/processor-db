@@ -6,6 +6,7 @@ import {
   HttpCode,
   Param,
   Post,
+  Put,
 } from '@nestjs/common';
 import { ConnectionsService } from './connections.service';
 import { CreateConnectionDto } from './dto/create-connection.dto';
@@ -22,6 +23,11 @@ export class ConnectionsController {
   @Post()
   create(@Body() dto: CreateConnectionDto) {
     return this.connectionsService.createConnection(dto);
+  }
+
+  @Put(':id')
+  update(@Param('id') id: string, @Body() dto: CreateConnectionDto) {
+    return this.connectionsService.updateConnection(id, dto);
   }
 
   @Delete(':id')

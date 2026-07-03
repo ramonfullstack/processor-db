@@ -31,7 +31,9 @@ function baseInput(
 
 describe('ConnectionsService', () => {
   let store: Map<string, DatabaseConnection>;
-  let repo: jest.Mocked<Pick<ConnectionsRepository, 'all' | 'get' | 'insert' | 'delete'>>;
+  let repo: jest.Mocked<
+    Pick<ConnectionsRepository, 'all' | 'get' | 'insert' | 'update' | 'delete'>
+  >;
   let encryption: EncryptionService;
   let resolver: SecretResolverService;
   let registry: { get: jest.Mock };
@@ -48,6 +50,11 @@ describe('ConnectionsService', () => {
       get: jest.fn((id: string) => store.get(id)),
       insert: jest.fn((c: DatabaseConnection) => {
         store.set(c.id, c);
+      }),
+      update: jest.fn((c: DatabaseConnection) => {
+        if (!store.has(c.id)) return false;
+        store.set(c.id, c);
+        return true;
       }),
       delete: jest.fn((id: string) => store.delete(id)),
     };
@@ -179,5 +186,48 @@ describe('ConnectionsService', () => {
     const result = await service.testConnection(created.id);
     expect(result.ok).toBe(false);
     expect(result.message).toMatch(/sem rota/);
+  });
+
+  it('updateConnection preserva id/createdAt e atualiza campos', () => {
+    const created = service.createConnection(baseInput());
+    const updated = service.updateConnection(
+      created.id,
+      baseInput({ host: '10.0.0.9', port: 3307, name: 'Renomeada' }),
+    );
+    expect(updated.id).toBe(created.id);
+    expect(updated.createdAt).toBe(created.createdAt);
+    expect(updated.host).toBe('10.0.0.9');
+    expect(updated.port).toBe(3307);
+    expect(updated.name).toBe('Renomeada');
+  });
+
+  it('updateConnection sem senha mantem a senha existente cifrada', () => {
+    const created = service.createConnection(baseInput({ password: 'orig' }));
+    service.updateConnection(
+      created.id,
+      baseInput({ password: undefined, host: 'novo-host' }),
+    );
+    const stored = store.get(created.id)!;
+    const pwd = stored.auth.credentials.password;
+    expect(pwd.source).toBe(CredentialSource.INLINE);
+    if (pwd.source === CredentialSource.INLINE) {
+      expect(resolver.resolve(pwd, 'p')).toBe('orig');
+    }
+    expect(stored.host).toBe('novo-host');
+  });
+
+  it('updateConnection com nova senha re-cifra', () => {
+    const created = service.createConnection(baseInput({ password: 'orig' }));
+    service.updateConnection(created.id, baseInput({ password: 'nova' }));
+    const pwd = store.get(created.id)!.auth.credentials.password;
+    if (pwd.source === CredentialSource.INLINE) {
+      expect(resolver.resolve(pwd, 'p')).toBe('nova');
+    }
+  });
+
+  it('updateConnection lanca NotFound para id inexistente', () => {
+    expect(() => service.updateConnection('nope', baseInput())).toThrow(
+      NotFoundException,
+    );
   });
 });

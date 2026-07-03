@@ -48,6 +48,22 @@ export class ConnectionsService {
     return this.redact(connection);
   }
 
+  updateConnection(
+    id: string,
+    input: CreateConnectionInput,
+  ): DatabaseConnection {
+    const existing = this.getConnectionOrThrow(id);
+    // Segredos em branco no input sao preservados a partir do existente.
+    const connection = this.buildConnection(input, existing);
+    connection.id = existing.id;
+    connection.createdAt = existing.createdAt;
+    if (!this.repository.update(connection)) {
+      throw new NotFoundException(`Connection ${id} not found`);
+    }
+    this.logger.log(`Conexao ${connection.id} (${connection.engine}) atualizada.`);
+    return this.redact(connection);
+  }
+
   deleteConnection(id: string): void {
     if (!this.repository.delete(id)) {
       throw new NotFoundException(`Connection ${id} not found`);
@@ -71,7 +87,10 @@ export class ConnectionsService {
     }
   }
 
-  private buildConnection(input: CreateConnectionInput): DatabaseConnection {
+  private buildConnection(
+    input: CreateConnectionInput,
+    existing?: DatabaseConnection,
+  ): DatabaseConnection {
     if (
       input.transport === ConnectionTransport.SSH_TUNNEL &&
       !input.ssh
@@ -79,7 +98,20 @@ export class ConnectionsService {
       throw new Error('transport ssh-tunnel requer configuracao ssh.');
     }
 
-    const password: SecretMetadata = this.inlineSecret(input.password ?? '');
+    const existingSsh =
+      existing?.auth.transportConfig.mode === ConnectionTransport.SSH_TUNNEL
+        ? existing.auth.transportConfig.ssh
+        : undefined;
+
+    // Senha: obrigatoria; em branco no update mantem a existente.
+    const password: SecretMetadata =
+      this.secretForWrite(input.password, existing?.auth.credentials.password) ??
+      this.inlineSecret('');
+
+    const caCert = this.secretForWrite(
+      input.ssl?.caCert,
+      existing?.auth.ssl?.caCert,
+    );
 
     const auth: DatabaseAuthConfig = {
       method: 'username-password',
@@ -89,9 +121,7 @@ export class ConnectionsService {
             ssl: {
               enabled: true,
               rejectUnauthorized: input.ssl.rejectUnauthorized ?? true,
-              ...(input.ssl.caCert
-                ? { caCert: this.inlineSecret(input.ssl.caCert) }
-                : {}),
+              ...(caCert ? { caCert } : {}),
             },
           }
         : {}),
@@ -106,13 +136,19 @@ export class ConnectionsService {
                 bastionUser: input.ssh.bastionUser,
                 ...(input.ssh.authMethod === 'key'
                   ? {
-                      privateKey: this.inlineSecret(input.ssh.privateKey ?? ''),
-                      ...(input.ssh.passphrase
-                        ? { passphrase: this.inlineSecret(input.ssh.passphrase) }
-                        : {}),
+                      privateKey:
+                        this.secretForWrite(
+                          input.ssh.privateKey,
+                          existingSsh?.privateKey,
+                        ) ?? this.inlineSecret(''),
+                      ...(this.passphraseEntry(input.ssh.passphrase, existingSsh)),
                     }
                   : {
-                      password: this.inlineSecret(input.ssh.password ?? ''),
+                      password:
+                        this.secretForWrite(
+                          input.ssh.password,
+                          existingSsh?.password,
+                        ) ?? this.inlineSecret(''),
                     }),
                 ...(input.ssh.localBindPort
                   ? { localBindPort: input.ssh.localBindPort }
@@ -135,6 +171,28 @@ export class ConnectionsService {
       permissions: input.permissions,
       createdAt: new Date().toISOString(),
     };
+  }
+
+  /**
+   * Deriva o segredo a persistir: se veio texto novo, cifra; se veio vazio,
+   * mantem o segredo existente (usado na edicao). Undefined quando nao ha nada.
+   */
+  private secretForWrite(
+    plaintext: string | undefined,
+    existing: SecretMetadata | undefined,
+  ): SecretMetadata | undefined {
+    if (plaintext && plaintext.length > 0) {
+      return this.inlineSecret(plaintext);
+    }
+    return existing;
+  }
+
+  private passphraseEntry(
+    plaintext: string | undefined,
+    existingSsh: { passphrase?: SecretMetadata } | undefined,
+  ): { passphrase?: SecretMetadata } {
+    const passphrase = this.secretForWrite(plaintext, existingSsh?.passphrase);
+    return passphrase ? { passphrase } : {};
   }
 
   private inlineSecret(plaintext: string): InlineSecretMetadata {

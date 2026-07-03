@@ -5,10 +5,11 @@ import {
   ConnectionPermission,
   ConnectionTransport,
   CreateConnectionInput,
+  DatabaseConnection,
   DatabaseEngine,
   parseConnectionString,
 } from '@dbpm/shared/domain';
-import { createConnection } from '../lib/api';
+import { createConnection, updateConnection } from '../lib/api';
 
 const PERMISSION_LABELS: Record<ConnectionPermission, string> = {
   [ConnectionPermission.READ_ONLY]: 'Read-only',
@@ -62,6 +63,33 @@ const INITIAL: FormState = {
   localBindPort: '',
 };
 
+function stateFromConnection(c: DatabaseConnection): FormState {
+  const ssh =
+    c.auth.transportConfig.mode === ConnectionTransport.SSH_TUNNEL
+      ? c.auth.transportConfig.ssh
+      : undefined;
+  return {
+    ...INITIAL,
+    name: c.name,
+    engine: c.engine as DatabaseEngine,
+    host: c.host,
+    port: String(c.port),
+    database: c.database,
+    username: c.username,
+    password: '',
+    sslEnabled: c.auth.ssl?.enabled ?? false,
+    rejectUnauthorized: c.auth.ssl?.rejectUnauthorized ?? true,
+    caCert: '',
+    permissions: c.permissions,
+    transport: c.transport,
+    bastionHost: ssh?.bastionHost ?? '',
+    bastionPort: ssh ? String(ssh.bastionPort) : '22',
+    bastionUser: ssh?.bastionUser ?? '',
+    authMethod: ssh?.password ? 'password' : 'key',
+    localBindPort: ssh?.localBindPort ? String(ssh.localBindPort) : '',
+  };
+}
+
 const fieldStyle: React.CSSProperties = {
   width: '100%',
   padding: '9px 11px',
@@ -85,11 +113,16 @@ const labelStyle: React.CSSProperties = {
 export function ConnectionForm({
   onClose,
   onCreated,
+  connection,
 }: {
   onClose: () => void;
   onCreated: () => void;
+  connection?: DatabaseConnection;
 }) {
-  const [form, setForm] = useState<FormState>(INITIAL);
+  const isEdit = Boolean(connection);
+  const [form, setForm] = useState<FormState>(
+    connection ? stateFromConnection(connection) : INITIAL,
+  );
   const [connString, setConnString] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -170,7 +203,11 @@ export function ConnectionForm({
     setError(null);
     setSaving(true);
     try {
-      await createConnection(buildInput());
+      if (connection) {
+        await updateConnection(connection.id, buildInput());
+      } else {
+        await createConnection(buildInput());
+      }
       onCreated();
       onClose();
     } catch (err) {
@@ -211,7 +248,7 @@ export function ConnectionForm({
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <h2 style={{ margin: 0 }}>Nova conexão</h2>
+          <h2 style={{ margin: 0 }}>{isEdit ? 'Editar conexão' : 'Nova conexão'}</h2>
           <button
             type="button"
             onClick={onClose}
@@ -282,7 +319,13 @@ export function ConnectionForm({
           </div>
           <div style={{ gridColumn: '1 / -1' }}>
             <label style={labelStyle}>Senha</label>
-            <input style={fieldStyle} type="password" value={form.password} onChange={(e) => set('password', e.target.value)} />
+            <input
+              style={fieldStyle}
+              type="password"
+              placeholder={isEdit ? 'deixe em branco para manter a atual' : ''}
+              value={form.password}
+              onChange={(e) => set('password', e.target.value)}
+            />
           </div>
         </div>
 
@@ -414,7 +457,7 @@ export function ConnectionForm({
             disabled={saving}
             style={{ border: 0, borderRadius: 999, padding: '10px 20px', background: 'var(--accent)', color: 'white', cursor: 'pointer', opacity: saving ? 0.6 : 1 }}
           >
-            {saving ? 'Salvando…' : 'Salvar conexão'}
+            {saving ? 'Salvando…' : isEdit ? 'Salvar alterações' : 'Salvar conexão'}
           </button>
         </div>
       </form>

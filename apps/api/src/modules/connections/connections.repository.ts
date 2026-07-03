@@ -66,6 +66,13 @@ export class ConnectionsRepository implements OnModuleDestroy {
       .run(connection.id, JSON.stringify(connection), connection.createdAt);
   }
 
+  update(connection: DatabaseConnection): boolean {
+    const info = this.db
+      .prepare('UPDATE connections SET data_json = ? WHERE id = ?')
+      .run(JSON.stringify(connection), connection.id);
+    return info.changes > 0;
+  }
+
   delete(id: string): boolean {
     const info = this.db
       .prepare('DELETE FROM connections WHERE id = ?')

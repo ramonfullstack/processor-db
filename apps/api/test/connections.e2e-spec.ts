@@ -23,6 +23,11 @@ describe('Connections (e2e)', () => {
       insert: (c: DatabaseConnection) => {
         store.set(c.id, c);
       },
+      update: (c: DatabaseConnection) => {
+        if (!store.has(c.id)) return false;
+        store.set(c.id, c);
+        return true;
+      },
       delete: (id: string) => store.delete(id),
     };
     const fakeRegistry: Partial<AdapterRegistry> = {
@@ -93,6 +98,24 @@ describe('Connections (e2e)', () => {
       .post('/connections')
       .send({ ...validBody, evil: 'x' })
       .expect(400);
+  });
+
+  it('PUT /connections/:id atualiza mantendo id e redigindo senha', async () => {
+    const res = await request(app.getHttpServer())
+      .put(`/connections/${createdId}`)
+      .send({ ...validBody, host: '10.9.9.9', port: 3399 })
+      .expect(200);
+    expect(res.body.id).toBe(createdId);
+    expect(res.body.host).toBe('10.9.9.9');
+    expect(res.body.port).toBe(3399);
+    expect(res.body.auth.credentials.password.ciphertext).toBe('');
+  });
+
+  it('PUT /connections/:id inexistente retorna 404', async () => {
+    await request(app.getHttpServer())
+      .put('/connections/nope')
+      .send(validBody)
+      .expect(404);
   });
 
   it('POST /connections/:id/test delega ao adapter', async () => {

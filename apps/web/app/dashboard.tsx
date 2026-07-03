@@ -54,6 +54,7 @@ export default function Dashboard() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState<DatabaseConnection | null>(null);
 
   const loadConnections = useCallback(async () => {
     try {
@@ -190,6 +191,15 @@ export default function Dashboard() {
                   style={{ border: 0, background: 'transparent', color: 'var(--accent)', cursor: 'pointer', fontSize: 12, padding: 0 }}
                 >
                   testar
+                </button>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setEditing(connection);
+                  }}
+                  style={{ border: 0, background: 'transparent', color: 'var(--muted)', cursor: 'pointer', fontSize: 12, padding: 0 }}
+                >
+                  editar
                 </button>
                 <button
                   onClick={(e) => {
@@ -339,9 +349,13 @@ export default function Dashboard() {
         )}
       </aside>
 
-      {showForm && (
+      {(showForm || editing) && (
         <ConnectionForm
-          onClose={() => setShowForm(false)}
+          connection={editing ?? undefined}
+          onClose={() => {
+            setShowForm(false);
+            setEditing(null);
+          }}
           onCreated={() => void loadConnections()}
         />
       )}

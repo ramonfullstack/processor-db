@@ -56,6 +56,16 @@ export function createConnection(
   });
 }
 
+export function updateConnection(
+  id: string,
+  input: CreateConnectionInput,
+): Promise<DatabaseConnection> {
+  return request(`/connections/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+}
+
 export function deleteConnection(id: string): Promise<void> {
   return request(`/connections/${id}`, { method: 'DELETE' });
 }
