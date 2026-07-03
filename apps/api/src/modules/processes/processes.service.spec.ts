@@ -1,4 +1,7 @@
-import { NotFoundException } from '@nestjs/common';
+import {
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import {
   ConnectionPermission,
   ConnectionTransport,
@@ -97,8 +100,12 @@ describe('ProcessesService', () => {
     expect(result[0].risk).toBeDefined();
   });
 
-  it('propaga o erro quando uma conexao especifica falha', async () => {
-    await expect(service.listProcesses('bad')).rejects.toThrow('inacessivel');
+  it('devolve 503 legivel quando uma conexao especifica falha', async () => {
+    await expect(service.listProcesses('bad')).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
+    // Mensagem inclui nome/host e o detalhe original.
+    await expect(service.listProcesses('bad')).rejects.toThrow(/inacessivel/);
   });
 
   it('lanca NotFound para connectionId desconhecido', async () => {

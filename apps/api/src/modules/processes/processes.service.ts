@@ -1,4 +1,9 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import {
   AuditAction,
   AuditEntry,
@@ -37,15 +42,17 @@ export class ProcessesService {
         try {
           return await adapter.listProcesses(connection);
         } catch (error) {
+          const detail = error instanceof Error ? error.message : String(error);
           // Uma conexao inacessivel nao deve derrubar a visao consolidada.
           this.logger.warn(
-            `Falha ao listar processos de ${connection.id}: ${
-              error instanceof Error ? error.message : String(error)
-            }`,
+            `Falha ao listar processos de ${connection.id}: ${detail}`,
           );
-          // Quando o cliente pediu uma conexao especifica, propaga o erro.
+          // Quando o cliente pediu uma conexao especifica, devolve um erro
+          // limpo e legivel (503) em vez de um 500 com stack trace.
           if (connectionId) {
-            throw error;
+            throw new ServiceUnavailableException(
+              `Nao foi possivel conectar em "${connection.name}" (${connection.host}:${connection.port}): ${detail}`,
+            );
           }
           return [] as DbProcess[];
         }
